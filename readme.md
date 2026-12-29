@@ -1,20 +1,11 @@
-<a name="readme-top"></a>
-
-
-<!-- PROJECT LOGO -->
-<br />
 <div align="center">
-
 <h3 align="center">Home Assistant - Bus Stop Times</h3>
-
+  <a name="readme-top"></a>
   <p align="center">
     List of bus arrivals at your stop in a Home Assistant card.
     <br />
   </p>
 </div>
-
-
-
 <!-- TABLE OF CONTENTS -->
 <details>
   <summary>Table of Contents</summary>
@@ -28,8 +19,12 @@
     <li>
       <a href="#getting-started">Getting Started</a>
       <ul>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#installation">Installation</a></li>
+        <li><a href="#Running-from-source">Running from source</a></li>
+          <ul>
+            <li><a href="#Prerequisites">Prerequisites</a></li>
+            <li><a href="#Installation">Installation</a></li>
+          </ul>
+        <li><a href="#Running-in-Docker">Running in Docker</a></li>
       </ul>
     </li>
     <li><a href="#usage">Usage</a></li>
@@ -44,15 +39,15 @@
 
 
 <!-- ABOUT THE PROJECT -->
-## About The Project
+# About The Project
 
-I wanted a project that could show how Home Assistant could be used for more than simply turning on and off the lights. I am slowly working up to having a dashboard display on an old Android tablet and I decided that what would be useful would be a list of the next bus arrivals at our nearest stop. 
+I wanted a project that could show how Home Assistant could be used for more than simply turning on and off the lights. I am slowly working up to having a dashboard display on an old Android tablet and I decided that what would be useful would be a list of the next bus arrivals at our nearest stop.
 
 This is based around Reading Buses but it will work with any bus company that uses the [r2p](https://www.r2p.com/) service which includes both Oxford and Plymouth to my knowledge at the time of writing.
 
 Read more about the project [here](https://www.spokenlikeageek.com/2025/09/01/home-assistant-bus-stop-times/).
 
-![](https://www.spokenlikeageek.com/wp-content/uploads/2025/08/SCR-20250820-kteq.png)
+![](https://raw.githubusercontent.com/mhzawadi/Home-Assistant-Bus-Stop-Times/refs/heads/main/img/melksham_market.png)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -68,11 +63,12 @@ Read more about the project [here](https://www.spokenlikeageek.com/2025/09/01/ho
 
 
 <!-- GETTING STARTED -->
-## Getting Started
+# Getting Started
 
+## Running from source
 Getting up and running is very straightforward:
 
-1. download the code/clone the repository    
+1. download the code/clone the repository
 4. follow the installation instructions below.
 
 
@@ -102,10 +98,45 @@ Edit the config.php file to add your:
 
 To find your stop go to ```https://<your domain>/stops.php``` and copy the location code.
 
-![](https://www.spokenlikeageek.com/wp-content/uploads/2025/08/SCR-20250820-jfnu-scaled.png)
+![](https://raw.githubusercontent.com/mhzawadi/Home-Assistant-Bus-Stop-Times/refs/heads/main/img/melksham_markdown.png)
 
 
-### Integration into Home Assistant
+## Running in Docker
+
+You will need docker installed to use this method
+
+1. A run  command
+```
+docker run -it --rm -e 'apiToken=YOURAPITOKENHERE' -e 'endpoint=wiltshire' -p 80:8080 mhzawadi/home-assistant-bus-stop-times
+```
+
+2. With a compose file
+```
+---
+services:
+  bus-stop-times:
+    image: mhzawadi/home-assistant-bus-stop-times
+    container_name: bus-stop-times
+    ports:
+      - "8080:8080/tcp"
+    environment:
+      TZ: 'Europe/London'
+      apiToken: 'YOURAPITOKENHERE'
+      endpoint: 'wiltshire'
+    restart: unless-stopped
+```
+
+### Docker environment variables
+
+- TZ: The timezone your live in
+- apiToken: The token from the API page
+- endpoint: what county to get bus times from
+- stop: What stop to get from, this can be left out and added to the URL
+  - e.g. `https://<your domain>/arrivals.php?stop=4600WIA10816`
+- lines: This is a comma separated array of lines, this can be left out and added to the URL
+  - e.g. `https://<your domain>/arrivals.php?stop=4600WIA10816&lines=272,271`
+
+## Integration into Home Assistant
 
 In order to use the script with Home Assistant you will need to tell HA about the feed. You do this by adding a new entry into your configuration.yml file as follows:
 
@@ -125,7 +156,7 @@ rest:
 
 Remember to change the above to have your domain name.
 
-#### Basic card
+### Basic card
 
 For a very simple card with no formatting you can add the following markdown card to your dashboard:
 
@@ -135,14 +166,14 @@ title: Bus Schedule
 content: |
   {% set buses = state_attr('sensor.all_upcoming_buses', 'buses') %}
   {% for bus in buses %}
-  {{ bus.time }}  {{ bus.due_in_str }} ({{ bus.type }}) 
+  {{ bus.time }}  {{ bus.due_in_str }} ({{ bus.type }})
   ---
   {% endfor %}
 ```
 
-![](https://www.spokenlikeageek.com/wp-content/uploads/2025/08/SCR-20250820-jxjk.png)
+![](https://raw.githubusercontent.com/mhzawadi/Home-Assistant-Bus-Stop-Times/refs/heads/main/img/melksham_unformat.png)
 
-#### Formatted card
+### Formatted card
 
 This uses an HTML table for better formatting:
 
@@ -152,29 +183,33 @@ title: Bus Schedule
 content: |
   <table width="100%">
     <tr class="header">
+      <th>Service</th>
       <th>Time</th>
       <th>Due In</th>
+      <th>Delayed By</th>
       <th>Type</th>
     </tr>
     {% set buses = state_attr('sensor.all_upcoming_buses', 'buses') %}
     {% for bus in buses %}
     <tr class="data {% if bus.type|lower == 'expected' %}expected{% endif %}">
+      <td align="center">{{ bus.line }}</td>
       <td align="center">{{ bus.time }}</td>
       <td align="center">{{ bus.due_in_str }}{% if bus.due_in > 1 %}s{% endif %}</td>
+      <td align="center">{{ bus.delayed }}</td>
       <td align="center">{{ bus.type }}</td>
     </tr>
     {% endfor %}
   </table>
 ```
 
-![](https://www.spokenlikeageek.com/wp-content/uploads/2025/08/SCR-20250820-kuws.png)
+![](https://raw.githubusercontent.com/mhzawadi/Home-Assistant-Bus-Stop-Times/refs/heads/main/img/melksham_format.png)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 
 
 <!-- USAGE EXAMPLES -->
-## Usage
+# Usage
 
 _For more information, please refer to the [these blog posts](https://www.spokenlikeageek.com/tag/bus-stop-times/)_
 
@@ -183,7 +218,7 @@ _For more information, please refer to the [these blog posts](https://www.spoken
 
 
 <!-- ROADMAP -->
-## Known Issues
+# Known Issues
 
 - None
 
@@ -194,7 +229,7 @@ See the [open issues](https://github.com/williamsdb/Home-Assistant---Bus-Stop-Ti
 
 
 <!-- CONTRIBUTING -->
-## Contributing
+# Contributing
 
 Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
 
@@ -209,21 +244,16 @@ Don't forget to give the project a star! Thanks again!
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-
-
 <!-- LICENSE -->
 ## License
 
 Distributed under the GNU General Public License v3.0. See `LICENSE` for more information.
-
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
 
 <!-- CONTACT -->
 ## Contact
 
-X - [@spokenlikeageek](https://x.com/spokenlikeageek) 
+X - [@spokenlikeageek](https://x.com/spokenlikeageek)
 
 Bluesky - [@spokenlikeageek.com](https://bsky.app/profile/spokenlikeageek.com)
 
@@ -236,16 +266,12 @@ Project link - [Github](https://github.com/williamsdb/Home-Assistant---Bus-Stop-
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-
-
 <!-- ACKNOWLEDGMENTS -->
 ## Acknowledgments
 
 * None
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
 
 <!-- MARKDOWN LINKS & IMAGES -->
 <!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
@@ -277,4 +303,4 @@ Project link - [Github](https://github.com/williamsdb/Home-Assistant---Bus-Stop-
 [Bootstrap.com]: https://img.shields.io/badge/Bootstrap-563D7C?style=for-the-badge&logo=bootstrap&logoColor=white
 [Bootstrap-url]: https://getbootstrap.com
 [JQuery.com]: https://img.shields.io/badge/jQuery-0769AD?style=for-the-badge&logo=jquery&logoColor=white
-[JQuery-url]: https://jquery.com 
+[JQuery-url]: https://jquery.com

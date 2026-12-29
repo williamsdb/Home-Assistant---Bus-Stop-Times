@@ -60,7 +60,6 @@ curl_setopt_array($ch, [
 $body = curl_exec($ch);
 $err  = curl_error($ch);
 $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-curl_close($ch);
 
 if ($body === false || $code < 200 || $code >= 300) {
     fwrite(STDERR, "Request failed (HTTP $code): $err<br>");
@@ -123,8 +122,9 @@ foreach ($visits as $visit) {
     // 3) Pick sort key in UTC
     $sortKeyUtc = $expectedUtc ?? $aimedUtc;
     $typeLabel  = $expectedUtc ? 'Expected' : 'Aimed';
+    $delayedBy  = $expectedUtc ? $aimedUtc->diff($expectedUtc)->format('%i mins') : '0 min';
 
-    // 4) Minutes from now 
+    // 4) Minutes from now
     if ($sortKeyUtc) {
         $nowUtc = new DateTimeImmutable('now', new DateTimeZone('UTC'));
         $minutesFromNow = (int) round(($sortKeyUtc->getTimestamp() - $nowUtc->getTimestamp()) / 60);
@@ -132,7 +132,7 @@ foreach ($visits as $visit) {
         $minutesFromNow = null;
     }
 
-    // 5) Create display strings in local time 
+    // 5) Create display strings in local time
     $expectedTime = $expectedUtc ? $expectedUtc->setTimezone($tzLocal)->format('Y-m-d H:i T') : null;
     $aimedTime    = $aimedUtc    ? $aimedUtc->setTimezone($tzLocal)->format('Y-m-d H:i T') : null;
 
@@ -140,7 +140,8 @@ foreach ($visits as $visit) {
         'line'   => $lineRef,
         'time'   => $sortKeyUtc ? $sortKeyUtc->setTimezone($tzLocal)->format('H:i') : null,
         'due_in' => $minutesFromNow,
-        'type'   => $typeLabel
+        'type'   => $typeLabel,
+        'delayed' => $delayedBy
     ];
 }
 
@@ -157,9 +158,9 @@ foreach ($results as &$r) {
         $hours = floor($r['due_in'] / 60);
         $mins  = $r['due_in'] % 60;
         $r['due_in_str'] = "{$hours} hr" . ($hours > 1 ? "s" : "") .
-            ($mins > 0 ? " {$mins} min" : "");
+            ($mins > 0 ? " {$mins} mins" : "");
     } else {
-        $r['due_in_str'] = "{$r['due_in']} min";
+        $r['due_in_str'] = "{$r['due_in']} mins";
     }
 }
 unset($r); // break reference
